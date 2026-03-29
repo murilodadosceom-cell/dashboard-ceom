@@ -371,4 +371,36 @@ elif paciente_selecionado == "-- Selecione --":
     resumo_df.columns = ["Nome do Paciente", "Município", "Data da Consulta", "Nº de Aplicações", "Lateralidade"]
     st.dataframe(resumo_df, use_container_width=True, hide_index=True)
 
+    # --- NOVA TABELA: PACIENTES COM COMPLICAÇÕES ---
+    st.markdown("---")
+    st.markdown(
+        """
+        <div style="background-color: #0d4d4d; color: white; padding: 10px; border-radius: 8px; margin-bottom: 15px;">
+            <h3 style="margin: 0; font-size: 20px;">🧬 PACIENTES COM COMPLICAÇÕES (EVOLUÇÃO TAG)</h3>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    
+    if df_tag is not None:
+        # Preparamos uma versão limpa da tabela TAG para exibição geral
+        resumo_tag = df_tag.copy()
+        
+        # Selecionamos colunas principais para a tabela resumida
+        colunas_principais = ["PACIENTE", "LATERALIDADE", "1a REVISAO", "APLICACAO DE ANTIBIOTICO", "INTERNAÇÃO", "ALTA", "VITRECTOMIA"]
+        # Garantir que usamos apenas colunas que realmente existem (devido a possíveis nomes diferentes no Excel)
+        colunas_reais = [c for c in colunas_principais if c in resumo_tag.columns]
+        
+        if not colunas_reais:
+             colunas_reais = resumo_tag.columns[:8] # Fallback caso nomes mudem
+             
+        # Formatação de datas para exibição
+        for col in colunas_reais:
+            if resumo_tag[col].dtype == 'datetime64[ns]':
+                resumo_tag[col] = resumo_tag[col].dt.strftime('%d/%m/%Y').fillna("-")
+        
+        st.dataframe(resumo_tag[colunas_reais], use_container_width=True, hide_index=True)
+    else:
+        st.info("Nenhum dado de complicação (TAG) encontrado.")
+
 
