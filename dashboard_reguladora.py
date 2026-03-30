@@ -180,11 +180,27 @@ def carregar_dados_tag():
     if not os.path.exists(ARQUIVO_TAG):
         return None
     try:
-        df_tag = pd.read_excel(ARQUIVO_TAG, header=2)
+        # Busca dinâmica pelo cabeçalho (procura a linha que contém "PACIENTE")
+        df_header_search = pd.read_excel(ARQUIVO_TAG, header=None)
+        header_row = 0
+        for i, row in df_header_search.iterrows():
+            if "PACIENTE" in [str(val).upper() for val in row.values]:
+                header_row = i
+                break
+        
+        df_tag = pd.read_excel(ARQUIVO_TAG, header=header_row)
         df_tag.columns = [str(c).replace('\n', ' ').strip() for c in df_tag.columns]
-        df_tag = df_tag.dropna(subset=['PACIENTE'])
-        df_tag = df_tag[df_tag['PACIENTE'].str.upper() != "OBS:"]
-        df_tag["PACIENTE"] = df_tag["PACIENTE"].fillna("").astype(str).str.strip()
+        
+        # Filtro para encontrar a coluna de paciente mesmo com nomes variados
+        col_paciente = next((c for c in df_tag.columns if "PACIENTE" in c.upper()), None)
+        
+        if col_paciente:
+            df_tag = df_tag.dropna(subset=[col_paciente])
+            df_tag = df_tag[df_tag[col_paciente].astype(str).str.upper() != "OBS:"]
+            df_tag[col_paciente] = df_tag[col_paciente].fillna("").astype(str).str.strip()
+            # Padronizamos o nome para 'PACIENTE' internamente
+            if col_paciente != 'PACIENTE':
+                df_tag = df_tag.rename(columns={col_paciente: 'PACIENTE'})
         cols_data = [c for c in df_tag.columns if any(x in c.upper() for x in ['REV', 'DATA', 'ALTA', 'INTERNA'])]
         for col in cols_data:
             df_tag[col] = pd.to_datetime(df_tag[col], errors='coerce', dayfirst=True)
@@ -386,16 +402,11 @@ elif paciente_selecionado == "-- Selecione --":
         # Preparamos uma versão limpa da tabela TAG para exibição geral
         resumo_tag = df_tag.copy()
         
-        # Selecionamos colunas principais para a tabela resumida
-        colunas_principais = ["PACIENTE", "LATERALIDADE", "1a REVISAO", "APLICACAO DE ANTIBIOTICO", "INTERNAÇÃO", "ALTA", "VITRECTOMIA"]
-        # Garantir que usamos apenas colunas que realmente existem (devido a possíveis nomes diferentes no Excel)
-        colunas_reais = [c for c in colunas_principais if c in resumo_tag.columns]
+        # Selecionamos todas as colunas que não sejam "Unnamed" para exibição
+        colunas_reais = [c for c in resumo_tag.columns if "Unnamed" not in str(c)]
         
-        if not colunas_reais:
-             colunas_reais = resumo_tag.columns[:8] # Fallback caso nomes mudem
-             
-        # Formatação de datas para exibição
-        for col in colunas_reais:
+        # Formatação de datas para todas as colunas de data na tabela
+        for col in resumo_tag.columns:
             if resumo_tag[col].dtype == 'datetime64[ns]':
                 resumo_tag[col] = resumo_tag[col].dt.strftime('%d/%m/%Y').fillna("-")
         
